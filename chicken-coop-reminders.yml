@@ -1,0 +1,40 @@
+name: Chicken Coop Reminders
+
+# Runs on a schedule + allows manual trigger for testing
+on:
+  schedule:
+    # 9:00 AM Eastern Time (EDT = UTC-4, EST = UTC-5)
+    # Summer (EDT): 13:00 UTC | Winter (EST): 14:00 UTC
+    # Currently using EDT (summer schedule) — update to 14 in November
+    - cron: '0 13 * * 1-5'
+
+    # 4:00 PM Eastern Time
+    # Summer (EDT): 20:00 UTC | Winter (EST): 21:00 UTC
+    - cron: '0 20 * * 1-5'
+
+  # Allows you to manually trigger from GitHub Actions tab (for testing)
+  workflow_dispatch:
+
+jobs:
+  send-chicken-reminder:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Determine which reminder to send
+        id: reminder
+        run: |
+          HOUR=$(date -u +%H)
+          if [ "$HOUR" = "13" ] || [ "$HOUR" = "14" ]; then
+            echo "MESSAGE=🐔 *Have you said Hi! to the chickens yet?* 🌅 Good morning! Time to open the chicken coop." >> $GITHUB_OUTPUT
+          else
+            echo "MESSAGE=🥚 *Have you collected the eggs and closed the chicken coop door yet?* 🌙 Don't forget before it gets dark!" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Send reminder to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          curl -s -X POST \
+            -H 'Content-type: application/json' \
+            --data "{\"text\":\"${{ steps.reminder.outputs.MESSAGE }}\"}" \
+            "${SLACK_WEBHOOK_URL}"
